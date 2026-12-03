@@ -28,13 +28,19 @@ const buttonVariants = cva(
         destructive: 'bg-error text-white',
         success: 'bg-success text-white hover:bg-success',
         warning: 'bg-warning text-white hover:bg-warning',
-        outline: 'border border-primary bg-primary hover:bg-secondary-hover',
-        secondary: 'bg-secondary text-secondary hover:bg-secondary-hover',
+        outline: [
+          'border border-primary bg-primary text-secondary',
+          'hover:bg-quaternary hover:text-primary',
+        ],
+        secondary: [
+          'bg-secondary text-secondary',
+          'hover:bg-quaternary hover:text-primary',
+        ],
         tertiary: [
           'border border-brand bg-brand-primary text-secondary',
           'hover:bg-brand-secondary',
         ],
-        ghost: 'hover:bg-secondary-hover',
+        ghost: 'hover:bg-quaternary hover:text-primary',
         link: 'text-brand-tertiary underline-offset-4 hover:underline',
       },
       size: {
