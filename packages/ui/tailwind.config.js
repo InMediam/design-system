@@ -58,6 +58,7 @@ module.exports = function (app, options) {
     secondary: "hsl(var(--bg-secondary))",
     "secondary-hover": "hsl(var(--bg-secondary-hover))",
     tertiary: "hsl(var(--bg-tertiary))",
+    "tertiary-alt": "hsl(var(--bg-tertiary-alt))",
     quaternary: "hsl(var(--bg-quaternary))",
     quinary: "hsl(var(--bg-quinary))",
     overlay: "hsl(var(--bg-overlay))",
