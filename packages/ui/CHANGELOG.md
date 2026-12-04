@@ -1,5 +1,12 @@
 # @inmediam/ui
 
+## 8.2.0
+
+### Minor Changes
+
+- 61295a5: Add the `bg-tertiary-alt` background token (`#EBECF0` in light, `#262626` in dark), a step between `bg-tertiary` and `bg-quaternary`, and darken the light `--bg-success` to `#079455` so success dots and bars reach 3.91:1 on white
+- d7abc82: Raise the contrast of hover and selected states: `Button` outline, secondary and ghost hover to `bg-quaternary` with `text-primary` (outline text defaults to `text-secondary`), `TableRow` hover to `bg-quaternary` (header rows keep no hover), sidebar surfaces mapped to the semantic tokens (`--sidebar-background` → `--bg-secondary`, `--sidebar-accent` → `--bg-quaternary`), the active sidebar item rendered as a `bg-primary` card outlined with `border-primary`, and the outline `Badge` filled with `bg-primary` so its border stays visible over the new row hover
+
 ## 8.1.0
 
 ### Minor Changes
