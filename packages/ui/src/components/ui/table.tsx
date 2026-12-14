@@ -50,7 +50,7 @@ TableFooter.displayName = 'TableFooter'
 const TableRow = ({ className, ...props }: React.ComponentProps<'tr'>) => (
   <tr
     className={cn(
-      'border-b border-secondary transition-colors hover:bg-quaternary',
+      'border-b border-secondary transition-colors hover:bg-secondary',
       'data-[state=selected]:bg-tertiary',
       className,
     )}
