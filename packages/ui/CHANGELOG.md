@@ -1,5 +1,15 @@
 # @inmediam/ui
 
+## 8.3.0
+
+### Minor Changes
+
+- f1d647f: Add the `border-quinary` stroke token: `border-primary` in light and `border-secondary` in dark, for outlines that must stand out on light surfaces without glaring on dark ones. Give the outline badge a `bg-primary` fill so it stays apart from the hovered table row
+
+### Patch Changes
+
+- 080c8bf: Revert the 8.2.0 palette changes: remove the `bg-tertiary-alt` token and restore the light `--bg-success`, the `--sidebar-*` tokens, the sidebar active item and the outline button to their 8.1.0 values; the secondary and ghost button contrast from 8.2.0 stays. Darken the light `--sidebar-accent` to `240 4.8% 93%`, move the table row hover to `bg-tertiary`, keep the table header out of the row hover and drop the always-on dark line of `SidebarRail`
+
 ## 8.2.0
 
 ### Minor Changes
