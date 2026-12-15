@@ -12,6 +12,7 @@ import { Button } from '@inmediam/ui'
 import { Label } from '@inmediam/ui'
 import { Input } from '@inmediam/ui'
 import { Meta, StoryObj } from '@storybook/react-vite'
+import { useState } from 'react'
 
 export default {
   title: 'Dialogs/Dialog',
@@ -62,4 +63,62 @@ export const Primary: StoryObj<DialogProps> = {
       </Dialog>
     )
   },
+}
+
+const HeightChangeDialog = () => {
+  const [view, setView] = useState<'details' | 'confirm'>('details')
+
+  return (
+    <Dialog onOpenChange={() => setView('details')}>
+      <DialogTrigger asChild>
+        <Button variant="outline">Open dialog</Button>
+      </DialogTrigger>
+      <DialogContent className="sm:max-w-[425px]">
+        {view === 'details' && (
+          <>
+            <DialogHeader>
+              <DialogTitle>Tenant details</DialogTitle>
+              <DialogDescription>
+                The box animates its height when the content swaps.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="grid gap-4 py-4">
+              {['Name', 'Email', 'Phone', 'Document', 'Address'].map(
+                (field) => (
+                  <div className="grid gap-2" key={field}>
+                    <Label htmlFor={field}>{field}</Label>
+                    <Input id={field} />
+                  </div>
+                ),
+              )}
+            </div>
+            <DialogFooter>
+              <Button variant="destructive" onClick={() => setView('confirm')}>
+                Remove tenant
+              </Button>
+            </DialogFooter>
+          </>
+        )}
+        {view === 'confirm' && (
+          <>
+            <DialogHeader>
+              <DialogTitle>Remove tenant?</DialogTitle>
+              <DialogDescription>
+                This action cannot be undone.
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setView('details')}>
+                Back
+              </Button>
+            </DialogFooter>
+          </>
+        )}
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+export const HeightChange: StoryObj<DialogProps> = {
+  render: () => <HeightChangeDialog />,
 }
