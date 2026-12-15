@@ -1,5 +1,11 @@
 # @inmediam/ui
 
+## 8.3.0
+
+### Minor Changes
+
+- e8d9631: Animate the `DialogContent` height when its content changes while the dialog is open, keeping the box centered and respecting `prefers-reduced-motion`
+
 ## 8.2.0
 
 ### Minor Changes
