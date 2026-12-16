@@ -1,6 +1,6 @@
 {
   "name": "inmediam-design-system",
-  "author": "Douglas Duarte",
+  "author": "InMediam",
   "private": true,
   "workspaces": [
     "packages/*"
