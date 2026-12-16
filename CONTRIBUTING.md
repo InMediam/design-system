@@ -12,7 +12,7 @@ Thank you for your interest in contributing! This document explains everything y
   - [Making Changes](#making-changes)
   - [Writing a Changeset](#writing-a-changeset)
   - [Opening a Pull Request](#opening-a-pull-request)
-  - [Versioning](#versioning)
+  - [Testing a Preview Version](#testing-a-preview-version)
   - [PR Review Process](#pr-review-process)
   - [Release Process](#release-process)
   - [Commit Conventions](#commit-conventions)
@@ -33,8 +33,8 @@ design-system/
 ├── .changeset/      # Pending changeset files (created by contributors, consumed by CI)
 ├── .github/
 │   └── workflows/
-│       ├── version.yml       # Applies pending changesets and commits the bump to the PR branch
-│       ├── release.yml       # Publishes @inmediam/ui to npm on merge to main
+│       ├── preview.yml       # Publishes a preview version of a PR on request
+│       ├── release.yml       # Opens the Version Packages PR and publishes on its merge
 │       └── deploy-docs.yml   # Deploys Storybook to GitHub Pages on merge to main
 └── package.json
 ```
@@ -151,7 +151,7 @@ update
 
 Commit the generated file in `.changeset/` together with your code changes.
 
-> **Do not run `npm run version-packages` yourself.** Applying the changeset is CI's job — see [Versioning](#versioning). Running it locally consumes the changeset file before it ever reaches the PR, which hides the bump from review.
+> **Do not run `npm run version-packages` yourself.** Applying the changesets is CI's job: it runs in the **Version Packages** PR after your PR is merged — see [Release Process](#release-process). Running it locally consumes the changeset file before it ever reaches `main`, and breaks the preview version of your PR.
 
 > PRs without a changeset will not trigger a package release. This is fine for `docs/` or `chore/` changes, but required for any change that affects the published `@inmediam/ui` package.
 
@@ -172,31 +172,44 @@ git push origin feat/my-feature
    - A **screenshot or recording** if the change is visual
    - Any relevant **issue number** (e.g. `Closes #42`)
 
-4. Make sure your changeset (`.changeset/*.md`) is part of the diff. CI consumes it and replaces it with the version bump and changelog entry — see [Versioning](#versioning).
+4. Make sure your changeset (`.changeset/*.md`) is part of the diff. It stays in your PR until the merge; CI never commits to your branch.
+
+5. Need to try the change in a front before it's approved? Publish a [preview version](#testing-a-preview-version).
 
 ---
 
-## Versioning
+## Testing a Preview Version
 
-Versions are bumped **on the PR branch**, not after merge. Every time a PR targeting `main` is opened, reopened, updated, or marked as ready for review, the **Version** workflow (`.github/workflows/version.yml`) runs:
+Merging into `main` never publishes to `latest` by itself (see [Release Process](#release-process)). To try a change in a front **before** the PR is approved, publish a preview version of the PR to npm. Nothing is published unless you ask for it, so a PR that is still a work in progress stays quiet.
 
-1. Runs `changeset version`, which consumes the files in `.changeset/`, bumps the affected `package.json` versions, and writes the `CHANGELOG.md` entries
-2. Syncs `package-lock.json` so the lockfile doesn't drift
-3. Pushes a `chore: version packages` commit back to your branch
+**Ask for a preview** in either way:
 
-If there are no pending changesets, the workflow is a no-op and nothing is committed.
+- Add the **`preview`** label to the PR; or
+- Comment **`/preview`** on the PR (team members only). The comment also adds the label.
 
-**Draft PRs are skipped.** While a PR is a draft, the changesets stay untouched. The bump runs when you mark it as ready for review.
+The **Preview** workflow (`.github/workflows/preview.yml`) then:
 
-**This means CI writes to your branch.** After the workflow runs, pull before pushing again — otherwise your next push is rejected:
+1. Builds your PR **merged with the current `main`**, so the preview is what would land after the merge
+2. Turns the pending changesets into a snapshot version such as `8.4.0-pr38-<commit>`
+3. Publishes it to npm under the **`pr-<number>`** dist-tag, never under `latest`
+4. Comments on the PR with the install commands
+
+While the label stays on the PR, every push publishes a new preview. To use it in a front:
 
 ```bash
-git pull --rebase origin feat/my-feature
+npm i @inmediam/ui@pr-38                  # latest preview of PR #38 (run again after new pushes)
+npm i @inmediam/ui@8.4.0-pr38-<commit>    # one specific preview
+npm i @inmediam/ui@latest                 # back to the released version
 ```
 
-The bump lands inside the PR, so the resulting version number and changelog entry show up in the diff and get reviewed like any other change. Add another changeset later and the workflow simply applies it on top.
+Never ship a preview version to a front's production branch.
 
-> **Fork PRs are skipped.** GitHub gives pull requests from forks a read-only token, so the workflow cannot commit back to them. Contributing from a fork? Just include the changeset — a maintainer applies the version bump.
+**Removing the label, or merging or closing the PR, removes the `pr-<number>` tag.** The preview versions themselves stay on the registry, but nobody gets them without typing the exact version.
+
+> **Things to know:**
+> - A PR without a pending changeset has nothing to publish; the workflow says so in the PR comment.
+> - A PR that conflicts with `main` cannot be previewed until the conflict is solved.
+> - Fork PRs are never previewed: the workflow only publishes branches of this repository.
 
 ---
 
@@ -204,9 +217,9 @@ The bump lands inside the PR, so the resulting version number and changelog entr
 
 - A maintainer will review your PR and may request changes.
 - CI will run automatically and must pass before merging.
-- Expect a `chore: version packages` commit pushed to your branch by CI — that's the [versioning](#versioning) step, not something to revert.
-- Once approved, a maintainer will merge the PR into `main`.
-- The publish step runs automatically after merge (see below).
+- Reviewers and QA can test the change in a front through a [preview version](#testing-a-preview-version).
+- Once approved, a maintainer will merge the PR into `main`. CI never pushes to your branch, so there is no version commit to pull.
+- Merging does not publish yet: it adds your changes to the **Version Packages** PR (see below).
 
 **Please be patient.** We review PRs as quickly as we can. If a review is taking longer than expected, feel free to leave a comment on the PR.
 
@@ -214,10 +227,12 @@ The bump lands inside the PR, so the resulting version number and changelog entr
 
 ## Release Process
 
-By the time a PR is merged, the version bump and the changelog entry are already committed on the branch (see [Versioning](#versioning)). Merging into `main` then triggers two workflows:
+Publishing to `latest` takes two merges, so it is always an explicit decision:
 
-- **Release** (`release.yml`) — builds the packages and publishes `@inmediam/ui` to npm with provenance
-- **Deploy docs** (`deploy-docs.yml`) — builds Storybook and deploys it to GitHub Pages
+1. **Merge the PR into `main`.** The **Release** workflow (`release.yml`) sees the pending changesets and opens, or updates, a PR called **`chore: version packages`**. That PR runs `npm run version-packages`: it consumes the changesets, bumps the `package.json` version, writes the `CHANGELOG.md` entries, and syncs `package-lock.json`. Several merged PRs accumulate in the same Version Packages PR and go out as one version.
+2. **Merge the Version Packages PR.** With no changesets left, the **Release** workflow builds the packages and publishes `@inmediam/ui` to npm under `latest`, with provenance.
+
+Every merge into `main` also runs **Deploy docs** (`deploy-docs.yml`), which builds Storybook and deploys it to GitHub Pages.
 
 You never need to manually bump versions, edit changelogs, or trigger a publish step.
 
