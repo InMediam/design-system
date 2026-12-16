@@ -230,6 +230,10 @@ Publishing to `latest` takes two merges, so it is always an explicit decision:
 1. **Merge the PR into `main`.** The **Release** workflow (`release.yml`) sees the pending changesets and opens, or updates, a PR called **`chore: version packages`**. That PR runs `npm run version-packages`: it consumes the changesets, bumps the `package.json` version, writes the `CHANGELOG.md` entries, and syncs `package-lock.json`. Several merged PRs accumulate in the same Version Packages PR and go out as one version.
 2. **Merge the Version Packages PR.** With no changesets left, the **Release** workflow builds the packages and publishes `@inmediam/ui` to npm under `latest`, with provenance.
 
+After each merge, the **Release** workflow comments on the merged PR with the next steps: a PR with a changeset gets the `aguardando-publicacao` label and a note pointing to the Version Packages PR; when the version is published, that comment is updated with the version number and the label is removed. A PR without a changeset gets a short note saying it produces no new version.
+
+**After a version is published**, update the projects that depend on `@inmediam/ui` (`inmediam_front`, `inmediam_clientes`, `vistoriador`, `inmediam_chat`) with `npm i @inmediam/ui@latest`, following each project's normal flow, and replace any preview version (`-preview-`) still in use. The list of projects lives in `CONSUMERS` in `release.yml`.
+
 Every merge into `main` also runs **Deploy docs** (`deploy-docs.yml`), which builds Storybook and deploys it to GitHub Pages.
 
 You never need to manually bump versions, edit changelogs, or trigger a publish step.

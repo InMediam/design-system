@@ -43,3 +43,17 @@ jobs:
           publish-script: npm run release
         env:
           NPM_CONFIG_PROVENANCE: true
+
+      # Comenta no PR mergeado os próximos passos (aguardar a publicação, atualizar os
+      # projetos que usam o pacote) e atualiza o comentário quando a versão sai.
+      - name: Comment next steps on the merged PR
+        run: .github/scripts/release-notify.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PACKAGE: "@inmediam/ui"
+          # Projetos que dependem do @inmediam/ui: manter atualizado.
+          CONSUMERS: "inmediam_front, inmediam_clientes, vistoriador, inmediam_chat"
+          HAS_CHANGESETS: ${{ steps.changesets.outputs.has-changesets }}
+          PUBLISHED: ${{ steps.changesets.outputs.published }}
+          PUBLISHED_PACKAGES: ${{ steps.changesets.outputs.published-packages }}
+          VERSION_PR: ${{ steps.changesets.outputs.pr-number }}
