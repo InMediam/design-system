@@ -33,7 +33,9 @@ on:
 permissions: {}
 
 # Só os eventos que publicam ou limpam entram na fila do PR. Os outros (outro label, push
-# num PR sem o label) ganham um grupo próprio e não cancelam uma publicação.
+# num PR sem o label) ganham um grupo próprio e não esperam nada.
+# Sem cancel-in-progress: um run que já publicou sempre chega a registrar o número no
+# comentário. Pushes seguidos ficam na fila, e o GitHub descarta os pendentes mais antigos.
 concurrency:
   group: >-
     ${{
@@ -46,7 +48,7 @@ concurrency:
         && format('preview-{0}', github.event.pull_request.number)) ||
       format('preview-noop-{0}', github.run_id)
     }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 env:
   PACKAGE: "@inmediam/ui"
@@ -59,12 +61,13 @@ env:
     pr="$1"
     body="$(cat "$2")"
     found=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$pr/comments" \
-      --jq '.[] | select(.body | contains("<!-- inmediam-ui-preview -->"))
+      --jq '.[] | select(.user.login == "github-actions[bot]")
+        | select(.body | contains("<!-- inmediam-ui-preview -->"))
         | "\(.id) \([.body | scan("preview-count: ([0-9]+)")] | .[0][0] // "")"')
     first="${found%%$'\n'*}"
     id="${first%% *}"
     count="${first#* }"
-    if [ -n "$count" ] && ! grep -q "preview-count:" <<< "$body"; then
+    if [[ "$count" =~ ^(0|[1-9][0-9]{0,5})$ ]] && ! grep -q "preview-count:" <<< "$body"; then
       body="$body"$'\n'"<!-- preview-count: $count -->"
     fi
     if [ -n "$id" ]; then
@@ -100,10 +103,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           previous=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR/comments" \
-            --jq '.[] | select(.body | contains("<!-- inmediam-ui-preview -->"))
+            --jq '.[] | select(.user.login == "github-actions[bot]")
+              | select(.body | contains("<!-- inmediam-ui-preview -->"))
               | [.body | scan("preview-count: ([0-9]+)")] | .[0][0] // empty')
           previous="${previous%%$'\n'*}"
-          previous="${previous:-0}"
+          # Só aceita um contador plausível (o comentário é texto editável).
+          [[ "$previous" =~ ^[1-9][0-9]{0,5}$ ]] || previous=0
           published=$(npm view "$PACKAGE" versions --json 2>/dev/null | jq -r --arg pr "$PR" '
             [ (if type == "array" then .[] else . end)
               | capture("-preview-" + $pr + "\\.(?<n>[0-9]+)$")? | .n | tonumber ] | max // 0' || true)
@@ -176,7 +181,7 @@ jobs:
 
   publish:
     name: Publish preview
-    needs: build
+    needs: [resolve, build]
     if: needs.build.outputs.pending == 'true'
     runs-on: ubuntu-latest
     # Tem o login do npm: não faz checkout nem roda código do PR.
@@ -199,12 +204,22 @@ jobs:
         run: npm install -g npm@latest && npm --version
 
       # Cada publicação tem um número novo: versão repetida é erro, não "já publicado".
+      # O tarball vem do job que roda o código do PR: confere nome e versão antes.
       - name: Publish to npm
         env:
           VERSION: ${{ needs.build.outputs.version }}
+          NUMBER: ${{ needs.resolve.outputs.number }}
           NPM_CONFIG_PROVENANCE: true
         run: |
           tarball="${TARBALL:-$(ls "$RUNNER_TEMP"/pack/*.tgz)}"
+          manifest=$(tar -xOzf "$tarball" package/package.json)
+          name=$(jq -r '.name' <<< "$manifest")
+          version=$(jq -r '.version' <<< "$manifest")
+          expected="^[0-9]+\.[0-9]+\.[0-9]+-preview-${PR}\.${NUMBER}\$"
+          if [ "$name" != "$PACKAGE" ] || [ "$version" != "$VERSION" ] || ! [[ "$version" =~ $expected ]]; then
+            echo "::error::Pacote inesperado: $name@$version (esperado $PACKAGE@*-preview-$PR.$NUMBER)."
+            exit 1
+          fi
           npm publish "$tarball" --tag "preview-$PR" --access public --ignore-scripts
           npm dist-tag add "$PACKAGE@$VERSION" "preview-$PR"
 
@@ -351,22 +366,45 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          if ! tags=$(npm dist-tag ls "$PACKAGE"); then
+            echo "::error::Não foi possível listar as tags de $PACKAGE."
+            exit 1
+          fi
+
+          # Só remove com resposta clara do GitHub (PR fechado ou sem o label). Erro da API
+          # pula a tag, segue nas outras e falha no fim.
+          errors=0
           while IFS=': ' read -r tag _ <&3; do
             case "$tag" in
               pr-[0-9]*)
-                stale=true
                 ;;
               preview-[0-9]*)
-                read -r state labeled < <(gh api "repos/$GITHUB_REPOSITORY/pulls/${tag#preview-}" \
-                  --jq '"\(.state) \([.labels[].name] | index("preview") != null)"' || true)
-                if [ "$state" = "open" ] && [ "$labeled" = "true" ]; then stale=false; else stale=true; fi
+                if ! info=$(gh api "repos/$GITHUB_REPOSITORY/pulls/${tag#preview-}" \
+                    --jq '"\(.state) \([.labels[].name] | index("preview") != null)"' 2>&1); then
+                  echo "::warning::$tag: não foi possível consultar o PR: $info"
+                  errors=$((errors + 1))
+                  continue
+                fi
+                read -r state labeled <<< "$info"
+                if [ "$state" = "open" ] && [ "$labeled" = "true" ]; then
+                  continue
+                fi
                 ;;
               *)
                 continue
                 ;;
             esac
-            if [ "$stale" = "true" ]; then
-              npm dist-tag rm "$PACKAGE" "$tag"
+            if out=$(npm dist-tag rm "$PACKAGE" "$tag" 2>&1 < /dev/null); then
               echo "Removida: $tag"
+            elif grep -q "is not a dist-tag on" <<< "$out"; then
+              echo "Já não existia: $tag"
+            else
+              echo "::warning::$tag: $out"
+              errors=$((errors + 1))
             fi
-          done 3< <(npm dist-tag ls "$PACKAGE")
+          done 3<<< "$tags"
+
+          if [ "$errors" -gt 0 ]; then
+            echo "::error::$errors tag(s) não puderam ser verificadas ou removidas."
+            exit 1
+          fi
