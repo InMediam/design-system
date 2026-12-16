@@ -178,13 +178,15 @@ git push origin feat/my-feature
 
 ## Versioning
 
-Versions are bumped **on the PR branch**, not after merge. Every time a PR targeting `main` is opened, reopened, or updated, the **Version** workflow (`.github/workflows/version.yml`) runs:
+Versions are bumped **on the PR branch**, not after merge. Every time a PR targeting `main` is opened, reopened, updated, or marked as ready for review, the **Version** workflow (`.github/workflows/version.yml`) runs:
 
 1. Runs `changeset version`, which consumes the files in `.changeset/`, bumps the affected `package.json` versions, and writes the `CHANGELOG.md` entries
 2. Syncs `package-lock.json` so the lockfile doesn't drift
 3. Pushes a `chore: version packages` commit back to your branch
 
 If there are no pending changesets, the workflow is a no-op and nothing is committed.
+
+**Draft PRs are skipped.** While a PR is a draft, the changesets stay untouched. The bump runs when you mark it as ready for review.
 
 **This means CI writes to your branch.** After the workflow runs, pull before pushing again — otherwise your next push is rejected:
 
