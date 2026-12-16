@@ -30,7 +30,7 @@ const badgeVariants = cva(
           'hover:bg-success-secondary',
         ],
         warning: 'border-warning bg-warning-secondary text-warning-primary',
-        outline: 'bg-primary text-secondary',
+        outline: 'text-secondary',
       },
     },
     defaultVariants: {
