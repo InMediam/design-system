@@ -182,35 +182,32 @@ git push origin feat/my-feature
 
 Merging into `main` never publishes to `latest` by itself (see [Release Process](#release-process)). To try a change in a front **before** the PR is approved, publish a preview version of the PR to npm. Nothing is published unless you ask for it, so a PR that is still a work in progress stays quiet.
 
-**Ask for a preview** in either way:
-
-- Add the **`preview`** label to the PR; or
-- Comment **`/preview`** on the PR (team members only). The comment also adds the label.
-
-The **Preview** workflow (`.github/workflows/preview.yml`) then:
+**To ask for a preview, add the `preview` label to the PR.** The **Preview** workflow (`.github/workflows/preview.yml`) then:
 
 1. Builds your PR **merged with its base branch**, so the preview is what would land after the merge
-2. Turns the pending changesets into a snapshot version such as `8.4.0-pr38-2a868d1-20261217153012`: the PR number, the last commit of your branch, and the publish date and time (UTC)
-3. Publishes it to npm under the **`pr-<number>`** dist-tag, never under `latest`
+2. Turns the pending changesets into a preview version numbered per PR: `8.4.0-preview-38.1`, then `8.4.0-preview-38.2` after the next push, and so on
+3. Publishes it to npm under the **`preview-<number>`** dist-tag, never under `latest`
 4. Comments on the PR with the install commands
 
 While the label stays on the PR, every push publishes a new preview. To use it in a front:
 
 ```bash
-npm i @inmediam/ui@pr-38                  # latest preview of PR #38 (run again after new pushes)
-npm i @inmediam/ui@8.4.0-pr38-2a868d1-20261217153012    # one specific preview
-npm i @inmediam/ui@latest                 # back to the released version
+npm i @inmediam/ui@preview-38           # latest preview of PR #38 (run again after new pushes)
+npm i @inmediam/ui@8.4.0-preview-38.2   # one specific preview
+npm i @inmediam/ui@latest               # back to the released version
 ```
 
 Never ship a preview version to a front's production branch.
 
-**Removing the label, or merging or closing the PR, removes the `pr-<number>` tag.** The preview versions themselves stay on the registry, but nobody gets them without typing the exact version.
+**Removing the label, or merging or closing the PR, removes the `preview-<number>` tag.** The preview versions themselves stay on the registry, but nobody gets them without typing the exact version.
 
 > **Things to know:**
 > - A PR without a pending changeset has nothing to publish; the workflow says so in the PR comment.
-> - A PR that conflicts with its base branch cannot be previewed until the conflict is solved. With the label, a conflicting PR is silently skipped; `/preview` explains it in the PR comment.
+> - A PR that conflicts with its base branch is skipped without a comment: GitHub does not run pull request workflows while there is a conflict. Solve the conflict and push.
+> - A tag left behind by a PR closed while it had a conflict is removed by a daily sweep (also available as a manual run of the **Preview** workflow in the Actions tab).
 > - **Stacked PRs work.** For `main` ← `branch_1` ← `branch_2`, the preview of the `branch_2` PR is `branch_2` merged into `branch_1`: the whole stack. Once `branch_1` is merged and deleted, GitHub retargets the `branch_2` PR to `main` and the next previews build on `main`.
 > - Fork PRs are never previewed: the workflow only publishes branches of this repository.
+> - The PR comment keeps the preview counter in a hidden `preview-count` line. Don't edit it.
 
 ---
 
