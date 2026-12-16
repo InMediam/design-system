@@ -41,7 +41,7 @@ export const Primary: StoryObj<DialogProps> = {
               </Label>
               <Input
                 id="name"
-                defaultValue="Douglas Duarte"
+                defaultValue="InMediam"
                 className="col-span-3"
               />
             </div>
