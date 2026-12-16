@@ -239,3 +239,22 @@ Apagado: o bump deixa de acontecer na branch do PR.
 - Como detectar changeset pendente (`changeset status` ou listar `.changeset/*.md`).
 - Se o passo de limpeza deve rodar quando o PR fecha sem nunca ter tido o label (pode
   checar se a tag existe antes, ou simplesmente tolerar o erro).
+
+## Revisão pós-merge (2026-12-16)
+
+O que os primeiros testes reais mostraram, e o que mudou (substitui o que contradiz acima):
+
+- **O npm recusa o login (OIDC) vindo de `issue_comment` e `pull_request_target`.** O
+  `/preview` falhou com `ENEEDAUTH`, e o GitHub também bloqueia `pull_request_target` em
+  repositório público por padrão. Decisão do usuário: **só o label `preview`**, sem
+  comando por comentário.
+- **Limpeza:** `pull_request` com `unlabeled`/`closed`. Como o `pull_request` não dispara em
+  PR com conflito, uma **varredura diária** (`schedule`, também disparável à mão por
+  `workflow_dispatch`) remove `preview-<N>` de PR fechado ou sem label e as tags
+  `pr-<N>` do formato anterior.
+- **Formato (decisão do usuário):** `<calculada>-preview-<PR>.<n>`, com `n` = 1, 2, 3… por
+  PR, e tag `preview-<PR>`. O npm não deixa reaproveitar um número, então `n` é obrigatório.
+  O contador fica no comentário do PR (`<!-- preview-count: n -->`); o maior número já
+  publicado no npm entra como segurança. Número repetido passa a ser erro.
+- O merge commit de teste de PR em draft não é recalculado quando a base anda; um push na
+  branch resolve (aconteceu com #37 e #38 depois do merge do #39).
