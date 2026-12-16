@@ -1,0 +1,255 @@
+name: Preview
+
+# Publica uma versão de teste do @inmediam/ui para um PR, só quando alguém pede:
+# label `preview` no PR ou comentário `/preview` de alguém da equipe. A versão vai para
+# a tag `pr-<N>` e nunca toca na `latest`. Tirar o label ou fechar o PR remove a tag.
+#
+# O nome deste arquivo está cadastrado como trusted publisher no npm: não renomear.
+
+on:
+  pull_request:
+    branches:
+      - main
+    types:
+      - labeled
+      - unlabeled
+      - synchronize
+      - reopened
+      - closed
+  issue_comment:
+    types:
+      - created
+
+permissions:
+  contents: read
+  id-token: write
+  pull-requests: write
+  issues: write
+
+env:
+  PACKAGE: "@inmediam/ui"
+  PR: ${{ github.event.pull_request.number || github.event.issue.number }}
+  GH_TOKEN: ${{ github.token }}
+  # Cria ou atualiza o único comentário de versão de teste do PR (achado pelo marcador).
+  # Uso: bash -c "$UPSERT_COMMENT" upsert <pr> <arquivo-do-corpo>
+  UPSERT_COMMENT: |
+    set -euo pipefail
+    pr="$1"
+    body="$(cat "$2")"
+    ids=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$pr/comments" \
+      --jq '.[] | select(.body | contains("<!-- inmediam-ui-preview -->")) | .id')
+    id="${ids%%$'\n'*}"
+    if [ -n "$id" ]; then
+      gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -f body="$body" >/dev/null
+    else
+      gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$pr/comments" -f body="$body" >/dev/null
+    fi
+
+jobs:
+  publish:
+    name: Publish preview
+    # PR de fork nunca publica: no issue_comment o job teria OIDC mesmo assim, por isso
+    # o step "Resolve PR" também confere a origem antes de qualquer checkout.
+    if: >-
+      (github.event_name == 'pull_request' &&
+        github.event.pull_request.state == 'open' &&
+        github.event.pull_request.head.repo.full_name == github.repository &&
+        ((github.event.action == 'labeled' && github.event.label.name == 'preview') ||
+          ((github.event.action == 'synchronize' || github.event.action == 'reopened') &&
+            contains(github.event.pull_request.labels.*.name, 'preview')))) ||
+      (github.event_name == 'issue_comment' &&
+        github.event.issue.pull_request &&
+        startsWith(github.event.comment.body, '/preview') &&
+        contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.comment.author_association))
+    runs-on: ubuntu-latest
+    # Concorrência no job, não no workflow: qualquer comentário no PR dispara um run, e
+    # um "LGTM" não pode cancelar uma publicação em andamento.
+    concurrency:
+      group: preview-${{ github.event.pull_request.number || github.event.issue.number }}
+      cancel-in-progress: true
+    steps:
+      - name: Resolve PR
+        id: pr
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          COMMENT_ID: ${{ github.event.comment.id }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            # No pull_request, GITHUB_SHA já é o merge commit do PR com a main.
+            echo "ref=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+            echo "head_sha=$HEAD_SHA" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          for attempt in 1 2 3 4 5 6 7 8 9 10; do
+            pr_json=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR")
+            mergeable=$(jq -r '.mergeable' <<< "$pr_json")
+            [ "$mergeable" != "null" ] && break
+            sleep 3
+          done
+
+          state=$(jq -r '.state' <<< "$pr_json")
+          head_repo=$(jq -r '.head.repo.full_name' <<< "$pr_json")
+          if [ "$state" != "open" ] || [ "$head_repo" != "$GITHUB_REPOSITORY" ]; then
+            echo "::error::/preview só publica PRs abertos deste repositório (estado: $state, origem: $head_repo)."
+            exit 1
+          fi
+
+          if [ "$mergeable" != "true" ]; then
+            {
+              echo "<!-- inmediam-ui-preview -->"
+              echo "### 📦 Versão de teste do \`$PACKAGE\`"
+              echo
+              echo "Não foi possível publicar: o PR tem conflito com a \`main\` (ou o GitHub ainda não calculou o merge). Resolva e comente \`/preview\` de novo."
+            } > "$RUNNER_TEMP/body.md"
+            bash -c "$UPSERT_COMMENT" upsert "$PR" "$RUNNER_TEMP/body.md"
+            echo "::error::PR sem merge commit com a main (mergeable: $mergeable)."
+            exit 1
+          fi
+
+          echo "ref=refs/pull/$PR/merge" >> "$GITHUB_OUTPUT"
+          echo "head_sha=$(jq -r '.head.sha' <<< "$pr_json")" >> "$GITHUB_OUTPUT"
+
+          gh api -X POST "repos/$GITHUB_REPOSITORY/issues/comments/$COMMENT_ID/reactions" \
+            -f content=eyes >/dev/null
+          # Label posto pelo GITHUB_TOKEN não dispara outro run: este mesmo run publica.
+          gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$PR/labels" \
+            -f 'labels[]=preview' >/dev/null
+
+      # O PR aplicado sobre a main: usa a config e a versão base da main e representa
+      # o que entra depois do merge.
+      - name: Checkout PR merged with main
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ steps.pr.outputs.ref }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: "npm"
+          cache-dependency-path: "**/package-lock.json"
+
+      # dist-tag via OIDC exige npm >= 11.21.0 (ou >= 12.2.0).
+      - name: Update npm
+        run: npm install -g npm@latest && npm --version
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Check pending changesets
+        id: changesets
+        run: |
+          if find .changeset -maxdepth 1 -name '*.md' ! -name 'README.md' | grep -q .; then
+            echo "pending=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "pending=false" >> "$GITHUB_OUTPUT"
+          {
+            echo "<!-- inmediam-ui-preview -->"
+            echo "### 📦 Versão de teste do \`$PACKAGE\`"
+            echo
+            echo "Nada a publicar: este PR não tem changeset pendente. Rode \`npm run changeset\`, faça push e a versão de teste sai em seguida (o label \`preview\` continua ativo)."
+          } > "$RUNNER_TEMP/body.md"
+          bash -c "$UPSERT_COMMENT" upsert "$PR" "$RUNNER_TEMP/body.md"
+
+      - name: Version snapshot
+        id: version
+        if: steps.changesets.outputs.pending == 'true'
+        run: |
+          npx changeset version --snapshot "pr$PR"
+          echo "version=$(node -p "require('./packages/ui/package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - name: Build
+        if: steps.changesets.outputs.pending == 'true'
+        run: npx turbo run build --filter=@inmediam/ui
+
+      - name: Publish to npm
+        if: steps.changesets.outputs.pending == 'true'
+        run: npx changeset publish --tag "pr-$PR" --no-git-tag
+        env:
+          NPM_CONFIG_PROVENANCE: true
+
+      - name: Comment install instructions
+        if: steps.changesets.outputs.pending == 'true'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          HEAD_SHA: ${{ steps.pr.outputs.head_sha }}
+        run: |
+          cat > "$RUNNER_TEMP/body.md" <<EOF
+          <!-- inmediam-ui-preview -->
+          ### 📦 Versão de teste do \`$PACKAGE\`
+
+          **\`$VERSION\`**: este PR (head \`${HEAD_SHA:0:7}\`) aplicado sobre a \`main\`.
+
+          Para testar no front:
+
+          \`\`\`bash
+          npm i $PACKAGE@pr-$PR      # última versão de teste deste PR (rode de novo após novos pushes)
+          npm i $PACKAGE@$VERSION    # esta versão, fixa
+          \`\`\`
+
+          Para voltar: \`npm i $PACKAGE@latest\`. Não leve uma versão de teste para a produção do front.
+
+          A tag \`pr-$PR\` é removida quando o label \`preview\` sai ou o PR é fechado. Para publicar de novo, faça push com o label ou comente \`/preview\`.
+          EOF
+          bash -c "$UPSERT_COMMENT" upsert "$PR" "$RUNNER_TEMP/body.md"
+
+      - name: Comment failure
+        if: failure() && steps.pr.outputs.ref != ''
+        env:
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          {
+            echo "<!-- inmediam-ui-preview -->"
+            echo "### 📦 Versão de teste do \`$PACKAGE\`"
+            echo
+            echo "A publicação falhou. Veja o [run]($RUN_URL)."
+          } > "$RUNNER_TEMP/body.md"
+          bash -c "$UPSERT_COMMENT" upsert "$PR" "$RUNNER_TEMP/body.md"
+
+  cleanup:
+    name: Remove preview tag
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      ((github.event.action == 'unlabeled' && github.event.label.name == 'preview') ||
+        (github.event.action == 'closed' && contains(github.event.pull_request.labels.*.name, 'preview')))
+    runs-on: ubuntu-latest
+    concurrency:
+      group: preview-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    steps:
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+
+      - name: Update npm
+        run: npm install -g npm@latest && npm --version
+
+      - name: Remove dist-tag
+        id: rm
+        run: |
+          if npm view "$PACKAGE" dist-tags --json | jq -e --arg t "pr-$PR" 'has($t)' >/dev/null; then
+            npm dist-tag rm "$PACKAGE" "pr-$PR"
+            echo "removed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "removed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Comment removal
+        env:
+          REMOVED: ${{ steps.rm.outputs.removed }}
+        run: |
+          {
+            echo "<!-- inmediam-ui-preview -->"
+            echo "### 📦 Versão de teste do \`$PACKAGE\`"
+            echo
+            if [ "$REMOVED" = "true" ]; then
+              echo "Versão de teste removida: a tag \`pr-$PR\` saiu do npm. As versões já publicadas continuam no registry, mas só são instaladas pelo número exato."
+            else
+              echo "Nenhuma versão de teste ativa: a tag \`pr-$PR\` não existe no npm."
+            fi
+          } > "$RUNNER_TEMP/body.md"
+          bash -c "$UPSERT_COMMENT" upsert "$PR" "$RUNNER_TEMP/body.md"
