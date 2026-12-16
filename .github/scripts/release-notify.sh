@@ -2,7 +2,7 @@
 # Comenta os próximos passos no PR mergeado na main. Chamado pelo release.yml depois do
 # changesets/action, em todo push na main.
 #
-# - PR com changeset: avisa que a versão sai no merge do "Version Packages" e põe o label
+# - PR com changeset (o próprio PR adicionou um em .changeset/): avisa que a versão sai no merge do "Version Packages" e põe o label
 #   `aguardando-publicacao`.
 # - Publicação (merge do "Version Packages"): atualiza o comentário de cada PR com o label
 #   com a versão publicada, tira o label e comenta também no próprio "Version Packages".
@@ -68,7 +68,12 @@ $(update_steps "$PACKAGE@$version")"
   exit 0
 fi
 
-if [ "$HAS_CHANGESETS" = "true" ]; then
+# has-changesets diz se o repositório tem changesets pendentes (podem ser de outro PR).
+# O que importa aqui é se este PR trouxe um changeset.
+pr_changeset=$(gh api --paginate "repos/$repo/pulls/$pr/files" --jq '.[].filename' \
+  | grep -E '^\.changeset/.+\.md$' | grep -v '^\.changeset/README\.md$' || true)
+
+if [ "$HAS_CHANGESETS" = "true" ] && [ -n "$pr_changeset" ]; then
   version_pr="o PR \`chore: version packages\`"
   [ -n "${VERSION_PR:-}" ] && version_pr="o PR #$VERSION_PR (\`chore: version packages\`)"
   body="$marker
