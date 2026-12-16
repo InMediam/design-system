@@ -199,6 +199,14 @@ npm i @inmediam/ui@latest               # back to the released version
 
 Never ship a preview version to a front's production branch.
 
+**Fronts that also use `@inmediam/chat`** (`inmediam_front`, `inmediam_clientes`): `npm ci` rejects the preview with `ERESOLVE`, because the chat's peer range `^8.0.0` does not match prerelease versions (semver rule). While the front uses the preview, add this to its `package.json`, and remove it when going back to `latest`:
+
+```json
+"overrides": { "@inmediam/chat": { "@inmediam/ui": "$@inmediam/ui" } }
+```
+
+It makes the chat use the front's own `@inmediam/ui`. Don't keep it permanently: it would also hide a real incompatibility (a future major of `@inmediam/ui` against the chat's peer range).
+
 **Removing the label, or merging or closing the PR, removes the `preview-<number>` tag.** The preview versions themselves stay on the registry, but nobody gets them without typing the exact version.
 
 > **Things to know:**

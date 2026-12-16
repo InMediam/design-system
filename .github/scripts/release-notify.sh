@@ -35,7 +35,7 @@ upsert_comment() {
 update_steps() {
   cat <<EOF
 - **Atualizar os projetos que usam o pacote** (${CONSUMERS}) com \`npm i $1\`, seguindo o fluxo normal de cada projeto (branch a partir da \`main\`/\`master\`, PR para a \`release\`).
-- **Trocar versões de teste.** Se algum projeto estiver com uma versão \`-preview-\`, troque pela \`latest\`: versão de teste não vai para produção.
+- **Trocar versões de teste.** Se algum projeto estiver com uma versão \`-preview-\`, troque pela \`latest\` e remova o \`overrides\` do \`@inmediam/chat\` que a versão de teste exigiu: versão de teste não vai para produção.
 EOF
 }
 
