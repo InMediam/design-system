@@ -11,6 +11,9 @@ on:
       - opened
       - reopened
       - synchronize
+      # Sair do draft não dispara synchronize: sem este evento, o bump só
+      # aconteceria no próximo push depois de marcar o PR como pronto.
+      - ready_for_review
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
@@ -21,7 +24,10 @@ jobs:
     name: Version packages
     runs-on: ubuntu-latest
     # Forks recebem um GITHUB_TOKEN somente leitura — não há como commitar de volta.
-    if: github.event.pull_request.head.repo.full_name == github.repository
+    # Draft ainda não está pronto para review: o bump só entra quando sair do draft.
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      !github.event.pull_request.draft
     steps:
       - name: Checkout PR branch
         uses: actions/checkout@v6
