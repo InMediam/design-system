@@ -4,6 +4,9 @@ name: Preview
 # label `preview` no PR ou comentário `/preview` de alguém da equipe. A versão vai para
 # a tag `pr-<N>` e nunca toca na `latest`. Tirar o label ou fechar o PR remove a tag.
 #
+# Vale para qualquer base, inclusive PRs empilhados (branch_2 -> branch_1 -> main): a
+# versão de teste é o PR aplicado sobre a própria base.
+#
 # O nome deste arquivo está cadastrado como trusted publisher no npm: não renomear.
 #
 # Segurança: o código do PR (npm ci, build) roda só no job `build`, sem o login do npm
@@ -12,8 +15,6 @@ name: Preview
 
 on:
   pull_request:
-    branches:
-      - main
     types:
       - labeled
       - synchronize
@@ -21,8 +22,6 @@ on:
   # A limpeza usa pull_request_target porque o pull_request não dispara em PR com
   # conflito. É seguro aqui: o job `cleanup` não faz checkout nem roda código do PR.
   pull_request_target:
-    branches:
-      - main
     types:
       - unlabeled
       - closed
@@ -89,18 +88,21 @@ jobs:
     outputs:
       ref: ${{ steps.pr.outputs.ref }}
       head_sha: ${{ steps.pr.outputs.head_sha }}
+      base_ref: ${{ steps.pr.outputs.base_ref }}
     steps:
       - name: Resolve PR
         id: pr
         env:
           GH_TOKEN: ${{ github.token }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
           COMMENT_ID: ${{ github.event.comment.id }}
         run: |
           if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
-            # No pull_request, GITHUB_SHA já é o merge commit do PR com a main.
+            # No pull_request, GITHUB_SHA já é o merge commit do PR com a base.
             echo "ref=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
             echo "head_sha=$HEAD_SHA" >> "$GITHUB_OUTPUT"
+            echo "base_ref=$BASE_REF" >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
@@ -113,6 +115,7 @@ jobs:
 
           state=$(jq -r '.state' <<< "$pr_json")
           head_repo=$(jq -r '.head.repo.full_name' <<< "$pr_json")
+          base_ref=$(jq -r '.base.ref' <<< "$pr_json")
           if [ "$state" != "open" ] || [ "$head_repo" != "$GITHUB_REPOSITORY" ]; then
             echo "::error::/preview só publica PRs abertos deste repositório (estado: $state, origem: $head_repo)."
             exit 1
@@ -123,15 +126,16 @@ jobs:
               echo "<!-- inmediam-ui-preview -->"
               echo "### 📦 Versão de teste do \`$PACKAGE\`"
               echo
-              echo "Não foi possível publicar: o PR tem conflito com a \`main\` (ou o GitHub ainda não calculou o merge). Resolva e comente \`/preview\` de novo."
+              echo "Não foi possível publicar: o PR tem conflito com a \`$base_ref\` (ou o GitHub ainda não calculou o merge). Resolva e comente \`/preview\` de novo."
             } > "$RUNNER_TEMP/body.md"
             bash -c "$UPSERT_COMMENT" upsert "$PR" "$RUNNER_TEMP/body.md"
-            echo "::error::PR sem merge commit com a main (mergeable: $mergeable)."
+            echo "::error::PR sem merge commit com a $base_ref (mergeable: $mergeable)."
             exit 1
           fi
 
           echo "ref=refs/pull/$PR/merge" >> "$GITHUB_OUTPUT"
           echo "head_sha=$(jq -r '.head.sha' <<< "$pr_json")" >> "$GITHUB_OUTPUT"
+          echo "base_ref=$base_ref" >> "$GITHUB_OUTPUT"
 
           gh api -X POST "repos/$GITHUB_REPOSITORY/issues/comments/$COMMENT_ID/reactions" \
             -f content=eyes >/dev/null
@@ -150,9 +154,9 @@ jobs:
       pending: ${{ steps.changesets.outputs.pending }}
       version: ${{ steps.version.outputs.version }}
     steps:
-      # O PR aplicado sobre a main: usa a config e a versão base da main e representa
-      # o que entra depois do merge.
-      - name: Checkout PR merged with main
+      # O PR aplicado sobre a base (a main ou, num stack, a branch de baixo): usa a config
+      # e a versão da base e representa o que entra depois do merge.
+      - name: Checkout PR merged with its base
         uses: actions/checkout@v6
         with:
           ref: ${{ needs.resolve.outputs.ref }}
@@ -177,11 +181,15 @@ jobs:
             echo "pending=false" >> "$GITHUB_OUTPUT"
           fi
 
+      # Versão <calculada>-pr<N>-<commit curto>-<data e hora>: o commit que aparece no PR,
+      # e a data garante um número novo mesmo quando só a base andou.
       - name: Version snapshot
         id: version
         if: steps.changesets.outputs.pending == 'true'
+        env:
+          HEAD_SHA: ${{ needs.resolve.outputs.head_sha }}
         run: |
-          npx changeset version --snapshot "pr$PR"
+          npx changeset version --snapshot "pr$PR-${HEAD_SHA:0:7}"
           echo "version=$(node -p "require('./packages/ui/package.json').version")" >> "$GITHUB_OUTPUT"
 
       - name: Build and pack
@@ -258,6 +266,7 @@ jobs:
           PENDING: ${{ needs.build.outputs.pending }}
           VERSION: ${{ needs.build.outputs.version }}
           HEAD_SHA: ${{ needs.resolve.outputs.head_sha }}
+          BASE_REF: ${{ needs.resolve.outputs.base_ref }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           if [ "$BUILD_RESULT" = "success" ] && [ "$PENDING" = "false" ]; then
@@ -265,14 +274,14 @@ jobs:
           <!-- inmediam-ui-preview -->
           ### 📦 Versão de teste do \`$PACKAGE\`
 
-          Nada a publicar: este PR, aplicado sobre a \`main\`, não tem changeset pendente. Rode \`npm run changeset\`, faça push e a versão de teste sai em seguida (o label \`preview\` continua ativo).
+          Nada a publicar: este PR, aplicado sobre a \`$BASE_REF\`, não tem changeset pendente. Rode \`npm run changeset\`, faça push e a versão de teste sai em seguida (o label \`preview\` continua ativo).
           EOF
           elif [ "$PUBLISH_RESULT" = "success" ]; then
             cat > "$RUNNER_TEMP/body.md" <<EOF
           <!-- inmediam-ui-preview -->
           ### 📦 Versão de teste do \`$PACKAGE\`
 
-          **\`$VERSION\`**: este PR (head \`${HEAD_SHA:0:7}\`) aplicado sobre a \`main\`.
+          **\`$VERSION\`**: este PR (commit \`${HEAD_SHA:0:7}\`) aplicado sobre a \`$BASE_REF\`.
 
           Para testar no front:
 

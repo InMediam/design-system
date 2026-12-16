@@ -98,7 +98,7 @@ comentário publica e põe o label, então "label presente = versão de teste at
 
 Eventos:
 
-- `pull_request` para a `main`: `labeled`, `unlabeled`, `synchronize`, `reopened`, `closed`.
+- `pull_request` (qualquer base): `labeled`, `synchronize`, `reopened`. `pull_request_target` (qualquer base): `unlabeled`, `closed`, só para a limpeza.
 - `issue_comment`: `created`.
 
 **Publicar** quando:
@@ -148,7 +148,7 @@ Concorrência por PR (`preview-<N>`), cancelando publicação em andamento quand
 ```json
 "snapshot": {
   "useCalculatedVersion": true,
-  "prereleaseTemplate": "{tag}-{commit}"
+  "prereleaseTemplate": "{tag}-{datetime}"
 }
 ```
 
@@ -201,6 +201,14 @@ Apagado: o bump deixa de acontecer na branch do PR.
 - **Comentário também põe o label** (decisão do Claude): um estado só para saber se a
   versão de teste está ativa, e a limpeza no fechamento funciona igual nos dois casos.
 - **Build a partir do merge commit do PR** (decisão do Claude): ver passo 2 da publicação.
+- **PRs empilhados** (decidido em 2026-12-16): o workflow vale para PRs com qualquer base. A
+  versão de teste é o PR aplicado sobre a própria base (num stack `main` ← `branch_1` ←
+  `branch_2`, o stack inteiro), e o comentário diz qual é a base. A limpeza também vale
+  para qualquer base, senão uma tag publicada por `/preview` num stack nunca sairia.
+- **Formato da versão** (decidido em 2026-12-16): `<calculada>-pr<N>-<commit curto do PR>-<data
+  e hora UTC>`, via `--snapshot pr<N>-<commit curto>` e `prereleaseTemplate: "{tag}-{datetime}"`.
+  O commit é o que aparece no PR (não o merge commit temporário), e a data garante um
+  número novo quando só a base andou.
 - **Docs (Storybook) continuam publicando a cada merge na `main`** (decisão do Claude):
   sem mudança no `deploy-docs.yml`.
 

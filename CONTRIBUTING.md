@@ -189,8 +189,8 @@ Merging into `main` never publishes to `latest` by itself (see [Release Process]
 
 The **Preview** workflow (`.github/workflows/preview.yml`) then:
 
-1. Builds your PR **merged with the current `main`**, so the preview is what would land after the merge
-2. Turns the pending changesets into a snapshot version such as `8.4.0-pr38-<commit>`
+1. Builds your PR **merged with its base branch**, so the preview is what would land after the merge
+2. Turns the pending changesets into a snapshot version such as `8.4.0-pr38-2a868d1-20261217153012`: the PR number, the last commit of your branch, and the publish date and time (UTC)
 3. Publishes it to npm under the **`pr-<number>`** dist-tag, never under `latest`
 4. Comments on the PR with the install commands
 
@@ -198,7 +198,7 @@ While the label stays on the PR, every push publishes a new preview. To use it i
 
 ```bash
 npm i @inmediam/ui@pr-38                  # latest preview of PR #38 (run again after new pushes)
-npm i @inmediam/ui@8.4.0-pr38-<commit>    # one specific preview
+npm i @inmediam/ui@8.4.0-pr38-2a868d1-20261217153012    # one specific preview
 npm i @inmediam/ui@latest                 # back to the released version
 ```
 
@@ -208,7 +208,8 @@ Never ship a preview version to a front's production branch.
 
 > **Things to know:**
 > - A PR without a pending changeset has nothing to publish; the workflow says so in the PR comment.
-> - A PR that conflicts with `main` cannot be previewed until the conflict is solved.
+> - A PR that conflicts with its base branch cannot be previewed until the conflict is solved. With the label, a conflicting PR is silently skipped; `/preview` explains it in the PR comment.
+> - **Stacked PRs work.** For `main` ← `branch_1` ← `branch_2`, the preview of the `branch_2` PR is `branch_2` merged into `branch_1`: the whole stack. Once `branch_1` is merged and deleted, GitHub retargets the `branch_2` PR to `main` and the next previews build on `main`.
 > - Fork PRs are never previewed: the workflow only publishes branches of this repository.
 
 ---
