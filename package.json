@@ -13,7 +13,7 @@
     "build": "turbo run build",
     "dev": "turbo run dev",
     "changeset": "changeset",
-    "version-packages": "changeset version",
+    "version-packages": "changeset version && npm install --package-lock-only --ignore-scripts --no-audit --no-fund",
     "release": "turbo run build --filter=!@inmediam/docs && changeset publish",
     "lint": "turbo run lint",
     "format": "turbo run format"

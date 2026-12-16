@@ -9,5 +9,9 @@
   "updateInternalDependencies": "patch",
   "ignore": [
     "@inmediam/docs"
-  ]
+  ],
+  "snapshot": {
+    "useCalculatedVersion": true,
+    "prereleaseTemplate": "{tag}-{datetime}"
+  }
 }
