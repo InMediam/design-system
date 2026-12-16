@@ -274,6 +274,12 @@ jobs:
 
           Para voltar: \`npm i $PACKAGE@latest\`. Não leve uma versão de teste para a produção do front.
 
+          **Projeto que usa o \`@inmediam/chat\`** (\`inmediam_front\`, \`inmediam_clientes\`): o \`npm ci\` recusa a versão de teste (\`ERESOLVE\`), porque o peer \`^8.0.0\` do chat não aceita versões \`-preview-\`. Adicione ao \`package.json\` do front, junto com a versão de teste, e remova ao voltar para a \`latest\`:
+
+          \`\`\`json
+          "overrides": { "@inmediam/chat": { "@inmediam/ui": "\$@inmediam/ui" } }
+          \`\`\`
+
           A tag \`preview-$PR\` é removida quando o label \`preview\` sai ou o PR é fechado. Com o label, cada push publica de novo.
           EOF
           else
