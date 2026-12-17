@@ -34,7 +34,7 @@ design-system/
 ├── .github/
 │   └── workflows/
 │       ├── preview.yml       # Publishes a preview version of a PR on request
-│       ├── release.yml       # Opens the Version Packages PR and publishes on its merge
+│       ├── release.yml       # Publishes to npm when a PR with a changeset is merged
 │       └── deploy-docs.yml   # Deploys Storybook to GitHub Pages on merge to main
 └── package.json
 ```
@@ -151,7 +151,7 @@ update
 
 Commit the generated file in `.changeset/` together with your code changes.
 
-> **Do not run `npm run version-packages` yourself.** Applying the changesets is CI's job: it runs in the **Version Packages** PR after your PR is merged — see [Release Process](#release-process). Running it locally consumes the changeset file before it ever reaches `main`, and breaks the preview version of your PR.
+> **Do not run `npm run version-packages` yourself.** Applying the changesets is CI's job: the **Release** workflow does it when your PR is merged — see [Release Process](#release-process). Running it locally consumes the changeset file before it ever reaches `main`, and breaks the preview version of your PR.
 
 > PRs without a changeset will not trigger a package release. This is fine for `docs/` or `chore/` changes, but required for any change that affects the published `@inmediam/ui` package.
 
@@ -180,7 +180,7 @@ git push origin feat/my-feature
 
 ## Testing a Preview Version
 
-Merging into `main` never publishes to `latest` by itself (see [Release Process](#release-process)). To try a change in a front **before** the PR is approved, publish a preview version of the PR to npm. Nothing is published unless you ask for it, so a PR that is still a work in progress stays quiet.
+Merging into `main` publishes to `latest` (see [Release Process](#release-process)). To try a change in a front **before** that, publish a preview version of the PR to npm. Nothing is published unless you ask for it, so a PR that is still a work in progress stays quiet.
 
 **To ask for a preview, add the `preview` label to the PR.** The **Preview** workflow (`.github/workflows/preview.yml`) then:
 
@@ -224,8 +224,7 @@ It makes the chat use the front's own `@inmediam/ui`. Don't keep it permanently:
 - A maintainer will review your PR and may request changes.
 - CI will run automatically and must pass before merging.
 - Reviewers and QA can test the change in a front through a [preview version](#testing-a-preview-version).
-- Once approved, a maintainer will merge the PR into `main`. CI never pushes to your branch, so there is no version commit to pull.
-- Merging does not publish yet: it adds your changes to the **Version Packages** PR (see below).
+- Once approved, a maintainer will merge the PR into `main`, which publishes the new version (see below). CI never pushes to your branch, so there is no version commit to pull.
 
 **Please be patient.** We review PRs as quickly as we can. If a review is taking longer than expected, feel free to leave a comment on the PR.
 
@@ -233,12 +232,14 @@ It makes the chat use the front's own `@inmediam/ui`. Don't keep it permanently:
 
 ## Release Process
 
-Publishing to `latest` takes two merges, so it is always an explicit decision:
+**Merging a PR with a changeset into `main` publishes it.** The **Release** workflow (`release.yml`) then:
 
-1. **Merge the PR into `main`.** The **Release** workflow (`release.yml`) sees the pending changesets and opens, or updates, a PR called **`chore: version packages`**. That PR runs `npm run version-packages`: it consumes the changesets, bumps the `package.json` version, writes the `CHANGELOG.md` entries, and syncs `package-lock.json`. Several merged PRs accumulate in the same Version Packages PR and go out as one version.
-2. **Merge the Version Packages PR.** With no changesets left, the **Release** workflow builds the packages and publishes `@inmediam/ui` to npm under `latest`, with provenance.
+1. Runs `npm run version-packages`: consumes the pending changesets, bumps the `package.json` version, writes the `CHANGELOG.md` entries and syncs `package-lock.json`
+2. Commits that as **`chore: version packages`** straight to `main` (pull `main` before your next branch)
+3. Builds the packages and publishes `@inmediam/ui` to npm under `latest`, with provenance
+4. Pushes the git tag, creates the GitHub Release and comments on the merged PR with the published version and the next steps
 
-After each merge, the **Release** workflow comments on the merged PR with the next steps: a PR with a changeset gets the `aguardando-publicacao` label and a note pointing to the Version Packages PR; when the version is published, that comment is updated with the version number and the label is removed. A PR without a changeset gets a short note saying it produces no new version.
+A PR without a changeset publishes nothing, and the comment says so. If the publish fails, the next run of the workflow retries it: the version is already on `main`, and `changeset publish` publishes whatever is missing from npm.
 
 **After a version is published**, update the projects that depend on `@inmediam/ui` (`inmediam_front`, `inmediam_clientes`, `vistoriador`, `inmediam_chat`) with `npm i @inmediam/ui@latest`, following each project's normal flow, and replace any preview version (`-preview-`) still in use. The list of projects lives in `CONSUMERS` in `release.yml`.
 
