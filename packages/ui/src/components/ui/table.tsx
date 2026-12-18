@@ -22,7 +22,10 @@ const TableHeader = ({
   ...props
 }: React.ComponentProps<'thead'>) => (
   <thead
-    className={cn('[&_tr]:border-b border-secondary bg-secondary', className)}
+    className={cn(
+      '[&_tr]:border-b border-secondary bg-secondary [&_tr]:hover:bg-transparent',
+      className,
+    )}
     {...props}
   />
 )
@@ -47,7 +50,7 @@ TableFooter.displayName = 'TableFooter'
 const TableRow = ({ className, ...props }: React.ComponentProps<'tr'>) => (
   <tr
     className={cn(
-      'border-b border-secondary transition-colors hover:bg-secondary',
+      'border-b border-secondary transition-colors hover:bg-quaternary',
       'data-[state=selected]:bg-tertiary',
       className,
     )}

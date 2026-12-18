@@ -65,6 +65,9 @@
     --bg-secondary: 0 0% 98%;
     --bg-secondary-hover: 0 0% 96.1%;
     --bg-tertiary: 0 0% 96.1%;
+    /* #EBECF0, chosen by the CEO for the rental header band (Ticket #3146):
+       a step between tertiary and quaternary that the Figma ramp lacks. */
+    --bg-tertiary-alt: 228 14.3% 93.1%;
     --bg-quaternary: 0 0% 89.8%;
     --bg-quinary: 0 0% 62.2%;
     --bg-overlay: 0 0% 3.9%;
@@ -82,7 +85,8 @@
     --bg-warning: 20.5 90.2% 48.2%;
 
     --bg-success-secondary: 140.6 84.2% 92.5%;
-    --bg-success: 142.1 76.2% 36.3%;
+    /* #079455 keeps success dots and bars at 3.91:1 on white (green-600 gave 3.30:1). */
+    --bg-success: 153.2 91% 30.4%;
 
     /* ============================================================
        BORDER — Strokes / outlines
@@ -123,21 +127,24 @@
     --ring: var(--border-primary);
     --radius: 0.5rem;
 
-    /* Charts and sidebar keep their existing values for now. */
+    /* Charts keep their existing values for now. */
     --chart-1: 12 76% 61%;
     --chart-2: 173 58% 39%;
     --chart-3: 197 37% 24%;
     --chart-4: 43 74% 66%;
     --chart-5: 27 87% 67%;
 
-    --sidebar: 210 20% 98%;
-    --sidebar-background: 210 20% 98%;
-    --sidebar-foreground: 240 5.3% 26.1%;
+    /* The sidebar surfaces follow the semantic tokens so the hover
+       (bg-quaternary) stands out from the panel (bg-secondary) in both
+       themes; the old zinc values left the hover at 1.05:1. */
+    --sidebar: var(--bg-secondary);
+    --sidebar-background: var(--bg-secondary);
+    --sidebar-foreground: var(--text-secondary);
     --sidebar-primary: 240 5.9% 10%;
     --sidebar-primary-foreground: 0 0% 98%;
-    --sidebar-accent: 240 4.8% 95.9%;
-    --sidebar-accent-foreground: 240 5.9% 10%;
-    --sidebar-border: 220 13% 91%;
+    --sidebar-accent: var(--bg-quaternary);
+    --sidebar-accent-foreground: var(--text-primary);
+    --sidebar-border: var(--border-secondary);
     --sidebar-ring: 43 93% 47%;
   }
 
@@ -196,6 +203,7 @@
     --bg-secondary: 0 0% 9%;
     --bg-secondary-hover: 0 0% 14.9%;
     --bg-tertiary: 0 0% 10%;
+    --bg-tertiary-alt: 0 0% 14.9%;
     --bg-quaternary: 0 0% 25.1%;
     --bg-quinary: 0 0% 32.2%;
     --bg-overlay: 0 0% 14.9%;
@@ -233,14 +241,8 @@
     --chart-4: 280 65% 60%;
     --chart-5: 340 75% 55%;
 
-    --sidebar: 240 5.9% 10%;
-    --sidebar-background: 240 5.9% 10%;
-    --sidebar-foreground: 240 4.8% 95.9%;
     --sidebar-primary: 224.3 76.3% 48%;
     --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 240 3.7% 15.9%;
-    --sidebar-accent-foreground: 240 4.8% 95.9%;
-    --sidebar-border: 240 3.7% 15.9%;
     --sidebar-ring: 43 93% 47%;
   }
 
