@@ -29,7 +29,10 @@ const buttonVariants = cva(
         success: 'bg-success text-white hover:bg-success',
         warning: 'bg-warning text-white hover:bg-warning',
         outline: 'border border-primary bg-primary hover:bg-secondary-hover',
-        secondary: 'bg-secondary text-secondary hover:bg-secondary-hover',
+        secondary: [
+          'bg-secondary text-secondary',
+          'hover:bg-quaternary hover:text-primary',
+        ],
         tertiary: [
           'border border-brand bg-brand-primary text-secondary',
           'hover:bg-brand-secondary',
