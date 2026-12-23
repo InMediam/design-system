@@ -78,6 +78,7 @@ module.exports = function (app, options) {
     primary: "hsl(var(--border-primary))",
     secondary: "hsl(var(--border-secondary))",
     tertiary: "hsl(var(--border-tertiary))",
+    quinary: "hsl(var(--border-quinary))",
     brand: "hsl(var(--border-brand))",
     "brand-solid": "hsl(var(--border-brand-solid))",
     error: "hsl(var(--border-error))",
