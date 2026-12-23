@@ -1,7 +1,7 @@
 {
   "name": "@inmediam/ui",
   "author": "InMediam",
-  "version": "8.3.1",
+  "version": "8.4.0",
   "main": "./dist/index.js",
   "module": "./dist/index.mjs",
   "types": "./dist/index.d.ts",
