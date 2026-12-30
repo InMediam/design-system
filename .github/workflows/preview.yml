@@ -132,13 +132,13 @@ jobs:
       # stack, a branch de baixo): usa a config e a versão da base e representa o que entra
       # depois do merge.
       - name: Checkout PR merged with its base
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           persist-credentials: false
 
       # Sem cache do npm, para não gravar no cache compartilhado com o código do PR presente.
       - name: Setup Node.js
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@v7
         with:
           node-version: 24
 
@@ -195,7 +195,7 @@ jobs:
           path: ${{ runner.temp }}/pack
 
       - name: Setup Node.js
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@v7
         with:
           node-version: 24
 
@@ -309,7 +309,7 @@ jobs:
       pull-requests: write
     steps:
       - name: Setup Node.js
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@v7
         with:
           node-version: 24
 
@@ -359,7 +359,7 @@ jobs:
       pull-requests: read
     steps:
       - name: Setup Node.js
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@v7
         with:
           node-version: 24
 
