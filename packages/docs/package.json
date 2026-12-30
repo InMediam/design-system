@@ -17,11 +17,11 @@
   },
   "dependencies": {
     "@inmediam/ui": "*",
-    "react": "^19.3.0",
-    "react-dom": "^19.3.0"
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
-    "@chromatic-com/storybook": "^5.4.0",
+    "@chromatic-com/storybook": "^5.6.2",
     "@inmediam/lint": "^2.0.0",
     "@storybook/addon-a11y": "^10.6.1",
     "@storybook/addon-docs": "^10.6.1",
@@ -29,17 +29,17 @@
     "@storybook/addon-mcp": "^10.6.1",
     "@storybook/addon-themes": "^10.6.1",
     "@storybook/react-vite": "^10.6.1",
-    "@types/node": "^24.19.1",
-    "@types/react": "^19.3.0",
+    "@types/node": "^24.19.5",
+    "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^6.1.2",
-    "autoprefixer": "^10.6.1",
+    "@vitejs/plugin-react": "^6.4.0",
+    "autoprefixer": "^10.7.1",
     "eslint": "^9.39.5",
     "eslint-plugin-storybook": "^10.6.1",
-    "postcss": "^8.5.29",
+    "postcss": "^8.5.35",
     "storybook": "^10.6.1",
     "tailwindcss": "^3.4.19",
     "typescript": "~6.0.3",
-    "vite": "^8.3.3"
+    "vite": "^8.4.6"
   }
 }
