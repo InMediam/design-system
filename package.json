@@ -19,8 +19,8 @@
     "format": "turbo run format"
   },
   "devDependencies": {
-    "@changesets/cli": "^3.0.3",
-    "turbo": "^2.11.7"
+    "@changesets/cli": "^3.2.0",
+    "turbo": "^2.11.17"
   },
   "packageManager": "npm@10.9.2",
   "allowScripts": {
